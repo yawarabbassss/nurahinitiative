@@ -16,41 +16,47 @@ export default function JoinModal({ isOpen, onClose }) {
 
   if (!isOpen) return null;
 
+  // Recipient email addresses
+  const targetEmail = import.meta.env.VITE_SUBMISSION_EMAIL || "Imanirfan1468@gmail.com";
+  const ccEmail = import.meta.env.VITE_CC_EMAIL || "yaawarabbass@gmail.com";
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
 
     try {
-      // Create FormData payload for FormSubmit API
-      const payload = new FormData();
-      payload.append("Full Name", formData.fullName);
-      payload.append("Contact Info (Email/Phone)", formData.emailOrContact);
-      payload.append("Interest Area", formData.interestArea);
-      payload.append("Message", formData.message || "No additional message provided.");
-      payload.append("_cc", "yaawarabbass@gmail.com");
-      payload.append("_subject", `New Nurah Initiative Form Submission: ${formData.fullName}`);
-      payload.append("_captcha", "false");
-      payload.append("_template", "table");
+      const isEmail = formData.emailOrContact.includes('@');
 
-      // 1. Primary AJAX dispatch to FormSubmit
-      const res = await fetch("https://formsubmit.co/ajax/Imanirfan1468@gmail.com", {
+      // Send JSON payload to FormSubmit
+      const res = await fetch(`https://formsubmit.co/ajax/${targetEmail}`, {
         method: "POST",
-        body: payload,
         headers: {
-          'Accept': 'application/json'
-        }
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({
+          'Full Name': formData.fullName,
+          'Contact Info': formData.emailOrContact,
+          'Interest Area': formData.interestArea,
+          'Message': formData.message || "No additional message provided.",
+          '_cc': ccEmail,
+          '_subject': `New Nurah Initiative Form Submission: ${formData.fullName}`,
+          '_captcha': 'false',
+          '_template': 'table',
+          ...(isEmail ? { '_replyto': formData.emailOrContact } : {})
+        })
       });
 
       const data = await res.json().catch(() => null);
-      
-      // 2. Fail-safe backup fallback if AJAX response indicates pending activation or CORS issue
+
+      // Fallback submission if AJAX response failed
       if (!res.ok || (data && data.success === "false")) {
         if (hiddenFormRef.current) {
           hiddenFormRef.current.submit();
         }
       }
     } catch (err) {
-      // Fallback submit via hidden iframe form target
+      // Secondary fallback
       if (hiddenFormRef.current) {
         hiddenFormRef.current.submit();
       }
@@ -78,11 +84,11 @@ export default function JoinModal({ isOpen, onClose }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-nurah-berry-dark/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="relative w-full max-w-lg bg-nurah-card rounded-3xl p-6 sm:p-8 border border-nurah-berry/20 shadow-2xl overflow-hidden">
         
-        {/* Hidden Form & Iframe Target for 100% Reliable Email Dispatch */}
+        {/* Hidden Form & Iframe Target for 100% Reliable Email Dispatch Fallback */}
         <iframe name="hidden_iframe" id="hidden_iframe" style={{ display: 'none' }}></iframe>
         <form
           ref={hiddenFormRef}
-          action="https://formsubmit.co/Imanirfan1468@gmail.com"
+          action={`https://formsubmit.co/${targetEmail}`}
           method="POST"
           target="hidden_iframe"
           style={{ display: 'none' }}
@@ -91,7 +97,7 @@ export default function JoinModal({ isOpen, onClose }) {
           <input type="hidden" name="Contact Info" value={formData.emailOrContact} />
           <input type="hidden" name="Interest Area" value={formData.interestArea} />
           <input type="hidden" name="Message" value={formData.message} />
-          <input type="hidden" name="_cc" value="yaawarabbass@gmail.com" />
+          <input type="hidden" name="_cc" value={ccEmail} />
           <input type="hidden" name="_subject" value={`New Nurah Initiative Form Submission: ${formData.fullName}`} />
           <input type="hidden" name="_captcha" value="false" />
           <input type="hidden" name="_template" value="table" />
